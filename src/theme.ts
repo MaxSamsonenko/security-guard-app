@@ -1,0 +1,17 @@
+export const theme = {
+  bg: "#F4F7F4",
+  card: "#FFFFFF",
+  cardMuted: "#EEF3ED",
+  ink: "#102018",
+  inkMuted: "#5A6A60",
+  line: "#D7E0D6",
+  primary: "#124E3B",
+  primarySoft: "#DDEEE7",
+  accent: "#B4472E",
+  accentSoft: "#F8E1DA",
+  success: "#2F7D4B",
+  danger: "#A53125",
+  dangerSoft: "#F9DFDB",
+  warning: "#8A5C0A",
+  warningSoft: "#F8EBC9",
+};
