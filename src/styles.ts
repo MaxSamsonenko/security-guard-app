@@ -1,4 +1,4 @@
-import { StyleSheet } from "react-native";
+﻿import { StyleSheet } from "react-native";
 
 import { theme } from "./theme";
 
@@ -469,9 +469,10 @@ export const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 4,
   },  modalOverlay: {
+    alignItems: "center",
     backgroundColor: "rgba(16, 32, 24, 0.28)",
     flex: 1,
-    justifyContent: "flex-end",
+    justifyContent: "center",
     padding: 16,
   },
   centeredModalOverlay: {
@@ -487,8 +488,10 @@ export const styles = StyleSheet.create({
     borderRadius: 28,
     borderWidth: 1,
     gap: 14,
-    maxHeight: "92%",
+    maxHeight: "88%",
+    maxWidth: 420,
     padding: 20,
+    width: "100%",
   },
   modalHeader: {
     alignItems: "center",
@@ -905,6 +908,7 @@ export const styles = StyleSheet.create({
     gap: 14,
   },
 });
+
 
 
 

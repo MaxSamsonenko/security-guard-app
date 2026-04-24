@@ -11,6 +11,7 @@ import {
 } from "react-native";
 
 import { FormField, PrimaryButton } from "../components/common";
+import type { Translate } from "../i18n";
 import { styles } from "../styles";
 
 const PIN_REGEX = /^\d{4}$/;
@@ -36,17 +37,19 @@ export function PinLockScreen({
   name,
   onLogout,
   onUnlock,
+  t,
 }: {
   name: string;
   onLogout: () => void;
   onUnlock: (pin: string) => Promise<boolean>;
+  t: Translate;
 }) {
   const [pin, setPin] = useState("");
   const [localError, setLocalError] = useState("");
 
   const handleUnlock = async () => {
     if (!PIN_REGEX.test(pin)) {
-      setLocalError("Enter your 4-digit PIN.");
+      setLocalError(t("pinErrorUnlockRequired"));
       return;
     }
 
@@ -74,10 +77,10 @@ export function PinLockScreen({
         </View>
 
         <View style={[styles.card, styles.shadow, pinCardStyle]}>
-          <Text style={styles.sectionTitle}>Unlock app</Text>
-          <Text style={pinCopyStyle}>Enter the 4-digit PIN for {name} to get back into the app.</Text>
+          <Text style={styles.sectionTitle}>{t("pinLockTitle")}</Text>
+          <Text style={pinCopyStyle}>{t("pinLockBody", { name })}</Text>
 
-          <FormField label="PIN">
+          <FormField label={t("pinField")}>
             <TextInput
               keyboardType="number-pad"
               maxLength={4}
@@ -91,13 +94,13 @@ export function PinLockScreen({
           {localError ? <Text style={styles.formNoticeText}>{localError}</Text> : null}
 
           <PrimaryButton
-            label="Unlock"
+            label={t("pinUnlock")}
             onPress={() => {
               void handleUnlock();
             }}
           />
           <Pressable onPress={onLogout} style={styles.secondaryButton}>
-            <Text style={styles.secondaryButtonText}>Sign out instead</Text>
+            <Text style={styles.secondaryButtonText}>{t("signOutInstead")}</Text>
           </Pressable>
         </View>
       </ScrollView>

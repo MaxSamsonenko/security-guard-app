@@ -2,6 +2,7 @@
 import createIconSet from "@expo/vector-icons/createIconSet";
 import { Alert, Pressable, Text, View } from "react-native";
 
+import type { Translate } from "../i18n";
 import { styles } from "../styles";
 import { theme } from "../theme";
 import { formatCheckInTime } from "../utils/format";
@@ -17,9 +18,11 @@ const MaterialCommunityIcons = createIconSet(
 export function Notice({
   text,
   onDismiss,
+  t,
 }: {
   text: string;
   onDismiss: () => void;
+  t: Translate;
 }) {
   if (!text) {
     return null;
@@ -32,7 +35,7 @@ export function Notice({
           <Text style={styles.noticeText}>{text}</Text>
         </View>
         <Pressable onPress={onDismiss} style={styles.noticeButton}>
-          <Text style={styles.noticeButtonText}>OK</Text>
+          <Text style={styles.noticeButtonText}>{t("ok")}</Text>
         </Pressable>
       </View>
     </View>
@@ -84,21 +87,23 @@ export function TopBar({
   name,
   onLogout,
   onOpenSettings,
+  t,
 }: {
   name: string;
   role: Role;
   onLogout: () => void;
   onOpenSettings?: () => void;
+  t: Translate;
 }) {
   const confirmLogout = () => {
-    Alert.alert("Log out?", "Are you sure you want to log out?", [
+    Alert.alert(t("logoutConfirmTitle"), t("logoutConfirmBody"), [
       {
         style: "cancel",
-        text: "Cancel",
+        text: t("cancel"),
       },
       {
         style: "destructive",
-        text: "Log out",
+        text: t("logout"),
         onPress: onLogout,
       },
     ]);
@@ -112,7 +117,7 @@ export function TopBar({
       <View style={{ flexDirection: "row", gap: 8 }}>
         {onOpenSettings ? (
           <Pressable
-            accessibilityLabel="Settings"
+            accessibilityLabel={t("settings")}
             onPress={onOpenSettings}
             style={[styles.secondaryButton, styles.iconButton]}
           >
@@ -120,7 +125,7 @@ export function TopBar({
           </Pressable>
         ) : null}
         <Pressable
-          accessibilityLabel="Logout"
+          accessibilityLabel={t("logout")}
           onPress={confirmLogout}
           style={[styles.secondaryButton, styles.iconButton]}
         >

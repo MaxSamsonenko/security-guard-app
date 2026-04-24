@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
@@ -41,6 +41,7 @@ import type {
   UserRecord,
 } from "../types";
 import { countArrivals, formatCheckInTime, formatEventDate } from "../utils/format";
+import type { Translate } from "../i18n";
 
 type AdminTab = "ACCOUNTS" | "EVENTS";
 type EventPickerMode = "date" | "time" | null;
@@ -74,6 +75,7 @@ export function AdminDashboard({
   onToggleArrival,
   onUpdateAccount,
   onUpdateEvent,
+  t,
 }: {
   currentUser: UserRecord;
   events: EventRecord[];
@@ -91,6 +93,7 @@ export function AdminDashboard({
   onToggleArrival: (eventId: string, guestId: string) => Promise<void>;
   onUpdateAccount: (userId: string, input: UpdateAccountInput) => Promise<UserRecord | null>;
   onUpdateEvent: (eventId: string, input: NewEventInput) => Promise<boolean>;
+  t: Translate;
 }) {
   const [accountForm, setAccountForm] = useState<NewAccountInput>({
     firstName: "",
@@ -393,17 +396,18 @@ export function AdminDashboard({
         }}
         onOpenSettings={onOpenSettings}
         role={currentUser.role}
+        t={t}
       />
 
       <View style={[styles.tabBar, styles.shadow]}>
         {([
           {
             key: "ACCOUNTS" as const,
-            label: "Accounts",
+            label: t("accounts"),
           },
           {
             key: "EVENTS" as const,
-            label: "Events",
+            label: t("events"),
           },
         ] satisfies Array<{ key: AdminTab; label: string }>).map((tab) => (
           <Pressable
@@ -427,13 +431,13 @@ export function AdminDashboard({
         <View style={[styles.card, styles.shadow]}>
           <View style={styles.sectionHeaderRow}>
             <View style={styles.flexFill}>
-              <Text style={styles.sectionTitle}>Accounts</Text>
+              <Text style={styles.sectionTitle}>{t("accounts")}</Text>
             </View>
             <Pressable
               onPress={() => setIsCreateAccountModalOpen(true)}
               style={styles.primaryButton}
             >
-              <Text style={styles.primaryButtonText}>Create account</Text>
+              <Text style={styles.primaryButtonText}>{t("createAccount")}</Text>
             </Pressable>
           </View>
 
@@ -460,10 +464,10 @@ export function AdminDashboard({
           <View style={[styles.card, styles.shadow]}>
             <View style={styles.sectionHeaderRow}>
               <View style={styles.flexFill}>
-                <Text style={styles.sectionTitle}>Events</Text>
+                <Text style={styles.sectionTitle}>{t("events")}</Text>
               </View>
               <Pressable onPress={openCreateEventModal} style={styles.primaryButton}>
-                <Text style={styles.primaryButtonText}>Create event</Text>
+                <Text style={styles.primaryButtonText}>{t("createEvent")}</Text>
               </Pressable>
             </View>
 
@@ -482,11 +486,11 @@ export function AdminDashboard({
                       <Text style={styles.rowTitle}>{event.name}</Text>
                       <Text style={styles.rowSubtle}>{formatEventDate(event.startsAt)}</Text>
                     </View>
-                    <MiniStat label="Guests" value={String(event.guests.length)} />
+                    <MiniStat label={t("guests")} value={String(event.guests.length)} />
                   </Pressable>
                 ))
               ) : (
-                <Text style={styles.emptyState}>No events yet. Create the first one above.</Text>
+                <Text style={styles.emptyState}>{t("noEventsYet")}</Text>
               )}
             </View>
           </View>
@@ -514,11 +518,11 @@ export function AdminDashboard({
 
               <View style={styles.eventStatsRow}>
                 <View style={styles.eventStatCard}>
-                  <Text style={styles.eventStatLabel}>Guests</Text>
+                  <Text style={styles.eventStatLabel}>{t("guests")}</Text>
                   <Text style={styles.eventStatValue}>{selectedEvent.guests.length}</Text>
                 </View>
                 <View style={styles.eventStatCard}>
-                  <Text style={styles.eventStatLabel}>Arrived</Text>
+                  <Text style={styles.eventStatLabel}>{t("arrived")}</Text>
                   <Text style={styles.eventStatValue}>{countArrivals(selectedEvent)}</Text>
                 </View>
               </View>
@@ -527,7 +531,7 @@ export function AdminDashboard({
               <TextInput
                 autoCapitalize="none"
                 onChangeText={setGuestSearchQuery}
-                placeholder="Search guests by name, UID, department, role, or number"
+                placeholder={t("searchGuestsPlaceholder")}
                 style={styles.input}
                 value={guestSearchQuery}
               />
@@ -554,14 +558,14 @@ export function AdminDashboard({
                               arrived ? styles.arrivedPillText : styles.pendingPillText,
                             ]}
                           >
-                            {arrived ? "ARRIVED" : "PENDING"}
+                            {arrived ? t("statusArrived") : t("statusPending")}
                           </Text>
                         </View>
                       </Pressable>
                     );
                   })
                 ) : selectedEvent.guests.length ? (
-                  <Text style={styles.emptyState}>No guests match your search.</Text>
+                  <Text style={styles.emptyState}>{t("noGuestsMatch")}</Text>
                 ) : (
                   <Text style={styles.emptyState}>
                     No guests have been added to this event yet.
@@ -582,7 +586,7 @@ export function AdminDashboard({
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, styles.shadow]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Create account</Text>
+              <Text style={styles.modalTitle}>{t("createAccount")}</Text>
               <Pressable
                 accessibilityLabel="Close create account"
                 onPress={() => setIsCreateAccountModalOpen(false)}
@@ -593,7 +597,7 @@ export function AdminDashboard({
             </View>
 
             <ScrollView contentContainerStyle={styles.modalBody}>
-              <FormField label="First name">
+              <FormField label={t("firstName")}>
                 <TextInput
                   onChangeText={(firstName) => setAccountForm({ ...accountForm, firstName })}
                   placeholder="Julia"
@@ -601,7 +605,7 @@ export function AdminDashboard({
                   value={accountForm.firstName}
                 />
               </FormField>
-              <FormField label="Last name">
+              <FormField label={t("lastName")}>
                 <TextInput
                   onChangeText={(lastName) => setAccountForm({ ...accountForm, lastName })}
                   placeholder="Smith"
@@ -834,7 +838,7 @@ export function AdminDashboard({
 
             {selectedUser ? (
               <ScrollView contentContainerStyle={styles.modalBody}>
-                <FormField label="First name">
+                <FormField label={t("firstName")}>
                   <TextInput
                     onChangeText={(firstName) => {
                       setEditAccountNotice("");
@@ -845,7 +849,7 @@ export function AdminDashboard({
                     value={editAccountForm.firstName}
                   />
                 </FormField>
-                <FormField label="Last name">
+                <FormField label={t("lastName")}>
                   <TextInput
                     onChangeText={(lastName) => {
                       setEditAccountNotice("");
@@ -990,7 +994,7 @@ export function AdminDashboard({
                 onPress={() => setIsDeleteConfirmModalOpen(false)}
                 style={styles.neutralButton}
               >
-                <Text style={styles.neutralButtonText}>Cancel</Text>
+                <Text style={styles.neutralButtonText}>{t("cancel")}</Text>
               </Pressable>
               <Pressable
                 accessibilityLabel="Confirm delete account"
@@ -1025,7 +1029,7 @@ export function AdminDashboard({
           <View style={[styles.modalCard, styles.shadow]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
-                {isEditEventModalOpen ? "Edit event" : "Create event"}
+                {isEditEventModalOpen ? t("editEvent") : t("createEventTitle")}
               </Text>
               <Pressable
                 accessibilityLabel="Close event modal"
@@ -1115,7 +1119,7 @@ export function AdminDashboard({
                 style={styles.settingsOptionButton}
               >
                 <AppIcon color={theme.primary} name="file-import-outline" size={18} />
-                <Text style={styles.settingsOptionText}>Import list</Text>
+                <Text style={styles.settingsOptionText}>{t("importList")}</Text>
               </Pressable>
 
               <Pressable
@@ -1128,7 +1132,7 @@ export function AdminDashboard({
                 style={styles.settingsOptionButton}
               >
                 <AppIcon color={theme.primary} name="pencil-outline" size={18} />
-                <Text style={styles.settingsOptionText}>Edit list</Text>
+                <Text style={styles.settingsOptionText}>{t("editList")}</Text>
               </Pressable>
 
               <Pressable
@@ -1139,7 +1143,7 @@ export function AdminDashboard({
                 style={styles.settingsOptionButton}
               >
                 <AppIcon color={theme.primary} name="email-outline" size={18} />
-                <Text style={styles.settingsOptionText}>Export list</Text>
+                <Text style={styles.settingsOptionText}>{t("exportList")}</Text>
               </Pressable>
 
               <Pressable
@@ -1150,7 +1154,7 @@ export function AdminDashboard({
                 style={styles.settingsOptionButton}
               >
                 <AppIcon color={theme.primary} name="account-plus-outline" size={18} />
-                <Text style={styles.settingsOptionText}>Add guest</Text>
+                <Text style={styles.settingsOptionText}>{t("addGuest")}</Text>
               </Pressable>
 
               <Pressable
@@ -1161,7 +1165,7 @@ export function AdminDashboard({
                 style={styles.settingsDangerButton}
               >
                 <AppIcon color={theme.danger} name="trash-can-outline" size={18} />
-                <Text style={styles.settingsDangerText}>Delete list</Text>
+                <Text style={styles.settingsDangerText}>{t("deleteList")}</Text>
               </Pressable>
             </View>
           </View>
@@ -1176,7 +1180,7 @@ export function AdminDashboard({
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, styles.shadow]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Export guest list</Text>
+              <Text style={styles.modalTitle}>{t("exportGuestListTitle")}</Text>
               <Pressable
                 accessibilityLabel="Close export guest list"
                 onPress={closeExportGuestListModal}
@@ -1191,7 +1195,7 @@ export function AdminDashboard({
                 <Text style={styles.helperText}>
                   Create a guest list file for {selectedEvent.name} and open it in a new email draft.
                 </Text>
-                <FormField label="Recipient email (optional)">
+                <FormField label={t("exportRecipientOptional")}>
                   <TextInput
                     autoCapitalize="none"
                     keyboardType="email-address"
@@ -1201,7 +1205,7 @@ export function AdminDashboard({
                     value={exportRecipientEmail}
                   />
                 </FormField>
-                <FormField label="File format">
+                <FormField label={t("fileFormat")}>
                   <View style={styles.chipWrap}>
                     {(["XLSX", "CSV"] as ExportFormat[]).map((value) => (
                       <Pressable
@@ -1224,7 +1228,7 @@ export function AdminDashboard({
                 <Text style={styles.helperText}>
                   If you leave the email field empty, your mail app will open so you can choose the recipient there.
                 </Text>
-                <PrimaryButton label="Create and email export" onPress={() => {
+                <PrimaryButton label={t("createAndEmailExport")} onPress={() => {
                   void handleExportGuestList();
                 }} />
               </ScrollView>
@@ -1241,7 +1245,7 @@ export function AdminDashboard({
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, styles.shadow]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Add guest</Text>
+              <Text style={styles.modalTitle}>{t("addGuestTitle")}</Text>
               <Pressable
                 accessibilityLabel="Close add guest"
                 onPress={() => setIsAddGuestModalOpen(false)}
@@ -1253,7 +1257,7 @@ export function AdminDashboard({
 
             {selectedEvent ? (
               <ScrollView contentContainerStyle={styles.modalBody}>
-                <FormField label="First name">
+                <FormField label={t("firstName")}>
                   <TextInput
                     onChangeText={(firstName) => setManualGuest({ ...manualGuest, firstName })}
                     placeholder="Iryna"
@@ -1261,7 +1265,7 @@ export function AdminDashboard({
                     value={manualGuest.firstName}
                   />
                 </FormField>
-                <FormField label="Last name">
+                <FormField label={t("lastName")}>
                   <TextInput
                     onChangeText={(lastName) => setManualGuest({ ...manualGuest, lastName })}
                     placeholder="Shevchenko"
@@ -1269,7 +1273,7 @@ export function AdminDashboard({
                     value={manualGuest.lastName}
                   />
                 </FormField>
-                <FormField label="Department (optional)">
+                <FormField label={t("departmentOptional")}>
                   <TextInput
                     onChangeText={(department) => setManualGuest({ ...manualGuest, department })}
                     placeholder="Operations"
@@ -1277,7 +1281,7 @@ export function AdminDashboard({
                     value={manualGuest.department}
                   />
                 </FormField>
-                <FormField label="Role (optional)">
+                <FormField label={t("roleOptional")}>
                   <TextInput
                     onChangeText={(roleTitle) => setManualGuest({ ...manualGuest, roleTitle })}
                     placeholder="Project manager"
@@ -1285,7 +1289,7 @@ export function AdminDashboard({
                     value={manualGuest.roleTitle}
                   />
                 </FormField>
-                <FormField label="Mobile number (optional)">
+                <FormField label={t("mobileOptional")}>
                   <TextInput
                     keyboardType="phone-pad"
                     onChangeText={(mobileNumber) =>
@@ -1297,10 +1301,10 @@ export function AdminDashboard({
                   />
                 </FormField>
                 <Text style={styles.helperText}>
-                  A unique guest UID will be created automatically after the guest is saved.
+                  {t("guestUidHelp")}
                 </Text>
                 <PrimaryButton
-                  label="Add guest"
+                  label={t("addGuestConfirm")}
                   onPress={async () => {
                     const added = await onAddGuest(selectedEvent.id, {
                       firstName: manualGuest.firstName.trim(),
@@ -1331,7 +1335,7 @@ export function AdminDashboard({
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, styles.shadow]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Guest details</Text>
+              <Text style={styles.modalTitle}>{t("guestDetails")}</Text>
               <Pressable
                 accessibilityLabel="Close guest details"
                 onPress={() => setSelectedGuestId(null)}
@@ -1365,7 +1369,7 @@ export function AdminDashboard({
                               : styles.pendingPillText,
                           ]}
                         >
-                          {selectedGuest.status === "ARRIVED" ? "ARRIVED" : "PENDING"}
+                          {selectedGuest.status === "ARRIVED" ? t("statusArrived") : t("statusPending")}
                         </Text>
                       </View>
                     </View>
@@ -1397,7 +1401,7 @@ export function AdminDashboard({
                         : styles.primaryButtonText
                     }
                   >
-                    {selectedGuest.status === "ARRIVED" ? "Mark as not arrived" : "Mark as arrived"}
+                    {selectedGuest.status === "ARRIVED" ? t("markNotArrived") : t("markAsArrived")}
                   </Text>
                 </Pressable>
               </ScrollView>
@@ -1413,16 +1417,16 @@ export function AdminDashboard({
       >
         <View style={styles.centeredModalOverlay}>
           <View style={[styles.confirmModalCard, styles.shadow]}>
-            <Text style={styles.confirmModalTitle}>Delete this event?</Text>
+            <Text style={styles.confirmModalTitle}>{t("deleteEventQuestion")}</Text>
             <Text style={styles.confirmModalBody}>
-              Are you sure you want to delete this event and its guest list?
+              {t("deleteEventBody")}
             </Text>
             <View style={styles.modalActions}>
               <Pressable
                 onPress={() => setIsDeleteEventModalOpen(false)}
                 style={styles.neutralButton}
               >
-                <Text style={styles.neutralButtonText}>Cancel</Text>
+                <Text style={styles.neutralButtonText}>{t("cancel")}</Text>
               </Pressable>
               <Pressable
                 onPress={async () => {
@@ -1684,6 +1688,9 @@ function getSpreadsheetValue(
 
   return "";
 }
+
+
+
 
 
 

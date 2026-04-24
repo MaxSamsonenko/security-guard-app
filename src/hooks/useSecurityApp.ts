@@ -1,12 +1,15 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 
-import { WS_BASE_URL } from "../config";
 import { authApi, eventsApi, getApiErrorMessage, isUnauthorizedError, usersApi } from "../api/client";
+import { WS_BASE_URL } from "../config";
+import { formatRoleLabel, translate, type AppLanguage, type Translate } from "../i18n";
 import {
   clearAuthSession,
+  loadAppLanguage,
   loadAuthSession,
   loadUserPin,
+  saveAppLanguage,
   saveAuthSession,
   saveUserPin,
 } from "../storage/appStorage";
@@ -45,14 +48,13 @@ type RealtimeMessage =
     };
 
 export const useSecurityApp = () => {
+  const [language, setLanguageState] = useState<AppLanguage>("en");
   const [token, setToken] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<UserRecord | null>(null);
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [events, setEvents] = useState<EventRecord[]>([]);
   const [isReady, setIsReady] = useState(false);
-  const [notice, setNoticeText] = useState(
-    "Use admin / admin123 or guard / guard123 once the backend is running."
-  );
+  const [notice, setNoticeText] = useState<string>(translate("en", "useCredentialsHint"));
   const [noticeVersion, setNoticeVersion] = useState(0);
   const [hasPin, setHasPin] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
@@ -63,6 +65,8 @@ export const useSecurityApp = () => {
   const realtimeReconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const appStateRef = useRef(AppState.currentState);
 
+  const t: Translate = (key, params) => translate(language, key, params);
+
   const showNotice = (message: string) => {
     setNoticeText(message);
     setNoticeVersion((current) => current + 1);
@@ -70,6 +74,12 @@ export const useSecurityApp = () => {
 
   const dismissNotice = () => {
     setNoticeText("");
+  };
+
+  const setLanguage = async (nextLanguage: AppLanguage) => {
+    setLanguageState(nextLanguage);
+    await saveAppLanguage(nextLanguage);
+    showNotice(translate(nextLanguage, "languageUpdated"));
   };
 
   const persistSession = async (nextSession: StoredAuthSession | null) => {
@@ -147,7 +157,7 @@ export const useSecurityApp = () => {
   ) => {
     if (isUnauthorizedError(error)) {
       await clearSessionState();
-      showNotice("Your session expired. Please sign in again.");
+      showNotice(t("sessionExpired"));
       return;
     }
 
@@ -177,7 +187,7 @@ export const useSecurityApp = () => {
       });
       return meResult.user;
     } catch (error) {
-      await handleAuthedError(error, "Live sync failed.", options);
+      await handleAuthedError(error, t("liveSyncFailed"), options);
       return null;
     } finally {
       syncInFlightRef.current = false;
@@ -201,7 +211,14 @@ export const useSecurityApp = () => {
 
     const hydrate = async () => {
       try {
-        const storedSession = await loadAuthSession();
+        const [storedSession, storedLanguage] = await Promise.all([
+          loadAuthSession(),
+          loadAppLanguage(),
+        ]);
+
+        if (!cancelled) {
+          setLanguageState(storedLanguage);
+        }
 
         if (!storedSession) {
           return;
@@ -210,11 +227,11 @@ export const useSecurityApp = () => {
         const hydrated = await hydrateFromToken(storedSession);
 
         if (!cancelled && !hydrated) {
-          showNotice("Saved login expired or backend is unavailable. Please sign in again.");
+          showNotice(translate(storedLanguage, "savedLoginExpired"));
         }
       } catch {
         if (!cancelled) {
-          showNotice("Saved login could not be restored. Please sign in again.");
+          showNotice(t("savedLoginRestoreFailed"));
         }
       } finally {
         if (!cancelled) {
@@ -372,7 +389,7 @@ export const useSecurityApp = () => {
 
   const logout = async () => {
     await clearSessionState();
-    showNotice("Signed out.");
+    showNotice(t("signedOut"));
   };
 
   const login = async (username: string, password: string) => {
@@ -387,7 +404,7 @@ export const useSecurityApp = () => {
         currentUser: result.user,
       });
       await syncPinStateForUser(result.user, { lockIfPinExists: false });
-      showNotice(`Welcome, ${result.user.fullName}.`);
+      showNotice(t("welcomeUser", { name: result.user.fullName }));
       return true;
     } catch (error) {
       showNotice(getApiErrorMessage(error));
@@ -397,12 +414,12 @@ export const useSecurityApp = () => {
 
   const savePin = async (pin: string) => {
     if (!currentUser) {
-      showNotice("Sign in again to save an app PIN.");
+      showNotice(t("signInAgainToSavePin"));
       return false;
     }
 
     if (!PIN_REGEX.test(pin)) {
-      showNotice("The app PIN must be exactly 4 digits.");
+      showNotice(t("appPinInvalid"));
       return false;
     }
 
@@ -410,38 +427,38 @@ export const useSecurityApp = () => {
     setHasPin(true);
     setRequiresPinSetup(false);
     setIsLocked(false);
-    showNotice("App PIN saved.");
+    showNotice(t("appPinSaved"));
     return true;
   };
 
   const changePin = async (currentPin: string, nextPin: string) => {
     if (!currentUser) {
-      showNotice("Sign in again to change the app PIN.");
+      showNotice(t("signInAgainToChangePin"));
       return false;
     }
 
     if (!PIN_REGEX.test(nextPin)) {
-      showNotice("The new PIN must be exactly 4 digits.");
+      showNotice(t("newPinInvalid"));
       return false;
     }
 
     const storedPin = await loadUserPin(currentUser.id);
 
     if (storedPin && storedPin !== currentPin) {
-      showNotice("The current PIN is incorrect.");
+      showNotice(t("currentPinIncorrect"));
       return false;
     }
 
     await saveUserPin(currentUser.id, nextPin);
     setHasPin(true);
     setRequiresPinSetup(false);
-    showNotice("App PIN updated.");
+    showNotice(t("appPinUpdated"));
     return true;
   };
 
   const unlockWithPin = async (pin: string) => {
     if (!currentUser) {
-      showNotice("Sign in again to unlock the app.");
+      showNotice(t("signInAgainToUnlock"));
       return false;
     }
 
@@ -451,12 +468,12 @@ export const useSecurityApp = () => {
       setHasPin(false);
       setRequiresPinSetup(true);
       setIsLocked(false);
-      showNotice("Set up a 4-digit PIN for this device first.");
+      showNotice(t("setPinFirst"));
       return false;
     }
 
     if (storedPin !== pin) {
-      showNotice("Incorrect PIN.");
+      showNotice(t("incorrectPin"));
       return false;
     }
 
@@ -466,7 +483,7 @@ export const useSecurityApp = () => {
 
   const createAccount = async (input: NewAccountInput): Promise<CreateAccountResult | null> => {
     if (!token) {
-      showNotice("You need to be signed in to create accounts.");
+      showNotice(t("createAccountsSigninRequired"));
       return null;
     }
 
@@ -474,7 +491,12 @@ export const useSecurityApp = () => {
       const result = await usersApi.create(token, input);
       const usersResult = await usersApi.list(token);
       setUsers(usersResult.users);
-      showNotice(`Created ${input.role.toLocaleLowerCase()} account for ${result.user.fullName}.`);
+      showNotice(
+        t("createAccountSuccess", {
+          role: formatRoleLabel(language, input.role),
+          name: result.user.fullName,
+        })
+      );
       return result;
     } catch (error) {
       await handleAuthedError(error, "Account creation failed.");
@@ -484,7 +506,7 @@ export const useSecurityApp = () => {
 
   const setAccountActive = async (userId: string, isActive: boolean) => {
     if (!token) {
-      showNotice("You need to be signed in to manage accounts.");
+      showNotice(t("manageAccountsSigninRequired"));
       return false;
     }
 
@@ -492,7 +514,12 @@ export const useSecurityApp = () => {
       const result = await usersApi.setActive(token, userId, isActive);
       const usersResult = await usersApi.list(token);
       setUsers(usersResult.users);
-      showNotice(`${result.user.fullName} was ${isActive ? "enabled" : "disabled"}.`);
+      showNotice(
+        t("accountStatusUpdated", {
+          name: result.user.fullName,
+          status: isActive ? t("enable").toLowerCase() : t("disable").toLowerCase(),
+        })
+      );
       return true;
     } catch (error) {
       await handleAuthedError(error, "Account status update failed.");
@@ -502,7 +529,7 @@ export const useSecurityApp = () => {
 
   const updateAccount = async (userId: string, input: UpdateAccountInput) => {
     if (!token) {
-      showNotice("You need to be signed in to manage accounts.");
+      showNotice(t("manageAccountsSigninRequired"));
       return null;
     }
 
@@ -510,7 +537,7 @@ export const useSecurityApp = () => {
       const result = await usersApi.update(token, userId, input);
       const usersResult = await usersApi.list(token);
       setUsers(usersResult.users);
-      showNotice(`Updated account for ${result.user.fullName}.`);
+      showNotice(t("accountUpdated", { name: result.user.fullName }));
       return result.user;
     } catch (error) {
       await handleAuthedError(error, "Account update failed.");
@@ -520,7 +547,7 @@ export const useSecurityApp = () => {
 
   const deleteAccount = async (userId: string) => {
     if (!token) {
-      showNotice("You need to be signed in to manage accounts.");
+      showNotice(t("manageAccountsSigninRequired"));
       return false;
     }
 
@@ -528,7 +555,7 @@ export const useSecurityApp = () => {
       await usersApi.delete(token, userId);
       const usersResult = await usersApi.list(token);
       setUsers(usersResult.users);
-      showNotice("Account deleted.");
+      showNotice(t("accountDeleted"));
       return true;
     } catch (error) {
       await handleAuthedError(error, "Account deletion failed.");
@@ -538,7 +565,7 @@ export const useSecurityApp = () => {
 
   const createEvent = async (input: NewEventInput) => {
     if (!token || !currentUser) {
-      showNotice("You need to be logged in to create an event.");
+      showNotice(t("createEventSigninRequired"));
       return null;
     }
 
@@ -547,14 +574,14 @@ export const useSecurityApp = () => {
     const time = input.time.trim();
 
     if (!name || !date || !time) {
-      showNotice("Event creation needs a valid name, date, and time.");
+      showNotice(t("createEventInvalid"));
       return null;
     }
 
     const startsAt = new Date(`${date}T${time}:00`);
 
     if (Number.isNaN(startsAt.getTime())) {
-      showNotice("Event creation needs a valid name, date, and time.");
+      showNotice(t("createEventInvalid"));
       return null;
     }
 
@@ -565,7 +592,7 @@ export const useSecurityApp = () => {
       });
       const eventsResult = await eventsApi.list(token);
       setEvents(eventsResult.events);
-      showNotice(`Event "${result.event.name}" created.`);
+      showNotice(t("eventCreated", { name: result.event.name }));
       return result.event.id;
     } catch (error) {
       await handleAuthedError(error, "Event creation failed.");
@@ -575,7 +602,7 @@ export const useSecurityApp = () => {
 
   const updateEvent = async (eventId: string, input: NewEventInput) => {
     if (!token) {
-      showNotice("You need to be logged in to update an event.");
+      showNotice(t("updateEventSigninRequired"));
       return false;
     }
 
@@ -584,14 +611,14 @@ export const useSecurityApp = () => {
     const time = input.time.trim();
 
     if (!name || !date || !time) {
-      showNotice("Event updates need a valid name, date, and time.");
+      showNotice(t("updateEventInvalid"));
       return false;
     }
 
     const startsAt = new Date(`${date}T${time}:00`);
 
     if (Number.isNaN(startsAt.getTime())) {
-      showNotice("Event updates need a valid name, date, and time.");
+      showNotice(t("updateEventInvalid"));
       return false;
     }
 
@@ -602,7 +629,7 @@ export const useSecurityApp = () => {
       });
       const eventsResult = await eventsApi.list(token);
       setEvents(eventsResult.events);
-      showNotice(`Updated event "${result.event.name}".`);
+      showNotice(t("eventUpdated", { name: result.event.name }));
       return true;
     } catch (error) {
       await handleAuthedError(error, "Event update failed.");
@@ -612,7 +639,7 @@ export const useSecurityApp = () => {
 
   const deleteEvent = async (eventId: string) => {
     if (!token) {
-      showNotice("You need to be logged in to delete an event.");
+      showNotice(t("deleteEventSigninRequired"));
       return false;
     }
 
@@ -620,7 +647,7 @@ export const useSecurityApp = () => {
       await eventsApi.delete(token, eventId);
       const eventsResult = await eventsApi.list(token);
       setEvents(eventsResult.events);
-      showNotice("Event deleted.");
+      showNotice(t("eventDeleted"));
       return true;
     } catch (error) {
       await handleAuthedError(error, "Event deletion failed.");
@@ -630,7 +657,7 @@ export const useSecurityApp = () => {
 
   const addGuest = async (eventId: string, input: NewGuestInput) => {
     if (!token) {
-      showNotice("You need to be signed in to add guests.");
+      showNotice(t("addGuestsSigninRequired"));
       return false;
     }
 
@@ -638,7 +665,7 @@ export const useSecurityApp = () => {
       await eventsApi.addGuest(token, eventId, input);
       const eventsResult = await eventsApi.list(token);
       setEvents(eventsResult.events);
-      showNotice(`Added ${input.firstName.trim()} ${input.lastName.trim()} to the event.`);
+      showNotice(t("guestAdded", { name: `${input.firstName.trim()} ${input.lastName.trim()}`.trim() }));
       return true;
     } catch (error) {
       await handleAuthedError(error, "Guest creation failed.");
@@ -648,7 +675,7 @@ export const useSecurityApp = () => {
 
   const importGuests = async (eventId: string, guests: GuestImportInput[]) => {
     if (!token) {
-      showNotice("You need to be signed in to import guests.");
+      showNotice(t("importGuestsSigninRequired"));
       return 0;
     }
 
@@ -656,7 +683,12 @@ export const useSecurityApp = () => {
       const result = await eventsApi.importGuests(token, eventId, guests);
       const eventsResult = await eventsApi.list(token);
       setEvents(eventsResult.events);
-      showNotice(`Imported ${result.importedCount} guest${result.importedCount === 1 ? "" : "s"}.`);
+      showNotice(
+        t("guestsImported", {
+          count: result.importedCount,
+          suffix: result.importedCount === 1 ? "" : language === "uk" ? "" : "s",
+        })
+      );
       return result.importedCount;
     } catch (error) {
       await handleAuthedError(error, "Guest import failed.");
@@ -666,7 +698,7 @@ export const useSecurityApp = () => {
 
   const toggleArrival = async (eventId: string, guestId: string) => {
     if (!token) {
-      showNotice("You need to be signed in to check guests in.");
+      showNotice(t("checkInSigninRequired"));
       return;
     }
 
@@ -675,7 +707,7 @@ export const useSecurityApp = () => {
       ?.guests.find((item) => item.id === guestId);
 
     if (!guest) {
-      showNotice("Guest could not be found.");
+      showNotice(t("guestNotFound"));
       return;
     }
 
@@ -694,9 +726,12 @@ export const useSecurityApp = () => {
     events,
     isReady,
     notice,
+    language,
     hasPin,
     isLocked,
     requiresPinSetup,
+    t,
+    setLanguage,
     dismissNotice,
     unlockWithPin,
     savePin,
@@ -715,3 +750,5 @@ export const useSecurityApp = () => {
     toggleArrival,
   };
 };
+
+

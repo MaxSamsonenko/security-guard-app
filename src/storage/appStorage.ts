@@ -1,9 +1,11 @@
 ﻿import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import type { StoredAuthSession } from "../types";
+import type { AppLanguage } from "../i18n";
 
 const STORAGE_KEY = "security-guard-app/auth-v1";
 const PIN_STORAGE_KEY = "security-guard-app/pins-v1";
+const LANGUAGE_STORAGE_KEY = "security-guard-app/language-v1";
 
 type StoredPinDirectory = Record<
   string,
@@ -61,4 +63,13 @@ export const saveUserPin = async (userId: string, pin: string) => {
     updatedAt: new Date().toISOString(),
   };
   await savePinDirectory(pins);
+};
+
+export const loadAppLanguage = async (): Promise<AppLanguage> => {
+  const raw = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
+  return raw === "uk" ? "uk" : "en";
+};
+
+export const saveAppLanguage = async (language: AppLanguage) => {
+  await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, language);
 };

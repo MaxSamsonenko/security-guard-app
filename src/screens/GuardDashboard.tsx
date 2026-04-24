@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import * as MailComposer from "expo-mail-composer";
 import { Directory, File, Paths } from "expo-file-system";
 import * as XLSX from "xlsx";
@@ -9,6 +9,7 @@ import { styles } from "../styles";
 import { theme } from "../theme";
 import type { EventRecord, GuestRecord, NewGuestInput, UserRecord } from "../types";
 import { countArrivals, formatCheckInTime, formatEventDate } from "../utils/format";
+import type { Translate } from "../i18n";
 
 type ExportFormat = "XLSX" | "CSV";
 
@@ -23,6 +24,7 @@ export function GuardDashboard({
   onLogout,
   onOpenSettings,
   onToggleArrival,
+  t,
 }: {
   currentUser: UserRecord;
   events: EventRecord[];
@@ -31,6 +33,7 @@ export function GuardDashboard({
   onLogout: () => Promise<void>;
   onOpenSettings: () => void;
   onToggleArrival: (eventId: string, guestId: string) => Promise<void>;
+  t: Translate;
 }) {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(
     events[0]?.id ?? null
@@ -128,12 +131,13 @@ export function GuardDashboard({
         }}
         onOpenSettings={onOpenSettings}
         role={currentUser.role}
+        t={t}
       />
 
       <View style={[styles.card, styles.shadow]}>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.flexFill}>
-            <Text style={styles.sectionTitle}>Events</Text>
+            <Text style={styles.sectionTitle}>{t("events")}</Text>
           </View>
         </View>
 
@@ -152,11 +156,11 @@ export function GuardDashboard({
                   <Text style={styles.rowTitle}>{event.name}</Text>
                   <Text style={styles.rowSubtle}>{formatEventDate(event.startsAt)}</Text>
                 </View>
-                <MiniStat label="Guests" value={String(event.guests.length)} />
+                <MiniStat label={t("guests")} value={String(event.guests.length)} />
               </Pressable>
             ))
           ) : (
-            <Text style={styles.emptyState}>No events are available yet.</Text>
+            <Text style={styles.emptyState}>{t("noEventsAvailable")}</Text>
           )}
         </View>
       </View>
@@ -172,11 +176,11 @@ export function GuardDashboard({
 
           <View style={styles.eventStatsRow}>
             <View style={styles.eventStatCard}>
-              <Text style={styles.eventStatLabel}>Guests</Text>
+              <Text style={styles.eventStatLabel}>{t("guests")}</Text>
               <Text style={styles.eventStatValue}>{selectedEvent.guests.length}</Text>
             </View>
             <View style={styles.eventStatCard}>
-              <Text style={styles.eventStatLabel}>Arrived</Text>
+              <Text style={styles.eventStatLabel}>{t("arrived")}</Text>
               <Text style={styles.eventStatValue}>{countArrivals(selectedEvent)}</Text>
             </View>
           </View>
@@ -184,21 +188,21 @@ export function GuardDashboard({
           <View style={styles.actionBar}>
             <Pressable onPress={openExportGuestListModal} style={styles.primaryActionButton}>
               <AppIcon color="#FFFFFF" name="email-outline" size={18} />
-              <Text style={styles.primaryActionButtonText}>Export list</Text>
+              <Text style={styles.primaryActionButtonText}>{t("exportList")}</Text>
             </Pressable>
             <Pressable
               onPress={() => setIsAddGuestModalOpen(true)}
               style={styles.primaryActionButton}
             >
               <AppIcon color="#FFFFFF" name="account-plus-outline" size={18} />
-              <Text style={styles.primaryActionButtonText}>Add guest</Text>
+              <Text style={styles.primaryActionButtonText}>{t("addGuest")}</Text>
             </Pressable>
           </View>
 
           <TextInput
             autoCapitalize="none"
             onChangeText={setSearch}
-            placeholder="Search guests by name, UID, department, role, or number"
+            placeholder={t("searchGuestsPlaceholder")}
             style={styles.input}
             value={search}
           />
@@ -225,16 +229,16 @@ export function GuardDashboard({
                           arrived ? styles.arrivedPillText : styles.pendingPillText,
                         ]}
                       >
-                        {arrived ? "ARRIVED" : "PENDING"}
+                        {arrived ? t("statusArrived") : t("statusPending")}
                       </Text>
                     </View>
                   </Pressable>
                 );
               })
             ) : selectedEvent.guests.length ? (
-              <Text style={styles.emptyState}>No guests match your search.</Text>
+              <Text style={styles.emptyState}>{t("noGuestsMatch")}</Text>
             ) : (
-              <Text style={styles.emptyState}>No guests have been added to this event yet.</Text>
+              <Text style={styles.emptyState}>{t("noGuestsYet")}</Text>
             )}
           </View>
         </View>
@@ -249,7 +253,7 @@ export function GuardDashboard({
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, styles.shadow]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Export guest list</Text>
+              <Text style={styles.modalTitle}>{t("exportGuestListTitle")}</Text>
               <Pressable
                 accessibilityLabel="Close export guest list"
                 onPress={closeExportGuestListModal}
@@ -265,7 +269,7 @@ export function GuardDashboard({
                   Create a guest list file for {selectedEvent.name} and open it in a new email draft.
                 </Text>
                 <View style={styles.field}>
-                  <Text style={styles.fieldLabel}>Recipient email (optional)</Text>
+                  <Text style={styles.fieldLabel}>{t("exportRecipientOptional")}</Text>
                   <TextInput
                     autoCapitalize="none"
                     keyboardType="email-address"
@@ -276,7 +280,7 @@ export function GuardDashboard({
                   />
                 </View>
                 <View style={styles.field}>
-                  <Text style={styles.fieldLabel}>File format</Text>
+                  <Text style={styles.fieldLabel}>{t("fileFormat")}</Text>
                   <View style={styles.chipWrap}>
                     {(["XLSX", "CSV"] as ExportFormat[]).map((value) => (
                       <Pressable
@@ -300,7 +304,7 @@ export function GuardDashboard({
                   If you leave the email field empty, your mail app will open so you can choose the recipient there.
                 </Text>
                 <PrimaryButton
-                  label="Create and email export"
+                  label={t("createAndEmailExport")}
                   onPress={() => {
                     void handleExportGuestList();
                   }}
@@ -320,7 +324,7 @@ export function GuardDashboard({
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, styles.shadow]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Add guest</Text>
+              <Text style={styles.modalTitle}>{t("addGuestTitle")}</Text>
               <Pressable
                 accessibilityLabel="Close add guest"
                 onPress={() => setIsAddGuestModalOpen(false)}
@@ -333,7 +337,7 @@ export function GuardDashboard({
             {selectedEvent ? (
               <ScrollView contentContainerStyle={styles.modalBody}>
                 <View style={styles.field}>
-                  <Text style={styles.fieldLabel}>First name</Text>
+                  <Text style={styles.fieldLabel}>{t("firstName")}</Text>
                   <TextInput
                     onChangeText={(firstName) => setManualGuest({ ...manualGuest, firstName })}
                     placeholder="Iryna"
@@ -342,7 +346,7 @@ export function GuardDashboard({
                   />
                 </View>
                 <View style={styles.field}>
-                  <Text style={styles.fieldLabel}>Last name</Text>
+                  <Text style={styles.fieldLabel}>{t("lastName")}</Text>
                   <TextInput
                     onChangeText={(lastName) => setManualGuest({ ...manualGuest, lastName })}
                     placeholder="Shevchenko"
@@ -351,7 +355,7 @@ export function GuardDashboard({
                   />
                 </View>
                 <View style={styles.field}>
-                  <Text style={styles.fieldLabel}>Department (optional)</Text>
+                  <Text style={styles.fieldLabel}>{t("departmentOptional")}</Text>
                   <TextInput
                     onChangeText={(department) => setManualGuest({ ...manualGuest, department })}
                     placeholder="Operations"
@@ -360,7 +364,7 @@ export function GuardDashboard({
                   />
                 </View>
                 <View style={styles.field}>
-                  <Text style={styles.fieldLabel}>Role (optional)</Text>
+                  <Text style={styles.fieldLabel}>{t("roleOptional")}</Text>
                   <TextInput
                     onChangeText={(roleTitle) => setManualGuest({ ...manualGuest, roleTitle })}
                     placeholder="Project manager"
@@ -369,7 +373,7 @@ export function GuardDashboard({
                   />
                 </View>
                 <View style={styles.field}>
-                  <Text style={styles.fieldLabel}>Mobile number (optional)</Text>
+                  <Text style={styles.fieldLabel}>{t("mobileOptional")}</Text>
                   <TextInput
                     keyboardType="phone-pad"
                     onChangeText={(mobileNumber) =>
@@ -381,10 +385,10 @@ export function GuardDashboard({
                   />
                 </View>
                 <Text style={styles.helperText}>
-                  A unique guest UID will be created automatically after the guest is saved.
+                  {t("guestUidHelp")}
                 </Text>
                 <PrimaryButton
-                  label="Add guest"
+                  label={t("addGuestConfirm")}
                   onPress={async () => {
                     const added = await onAddGuest(selectedEvent.id, {
                       firstName: manualGuest.firstName.trim(),
@@ -415,7 +419,7 @@ export function GuardDashboard({
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, styles.shadow]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Guest details</Text>
+              <Text style={styles.modalTitle}>{t("guestDetails")}</Text>
               <Pressable
                 accessibilityLabel="Close guest details"
                 onPress={() => setSelectedGuestId(null)}
@@ -453,7 +457,7 @@ export function GuardDashboard({
                               : styles.pendingPillText,
                           ]}
                         >
-                          {selectedGuest.status === "ARRIVED" ? "ARRIVED" : "PENDING"}
+                          {selectedGuest.status === "ARRIVED" ? t("statusArrived") : t("statusPending")}
                         </Text>
                       </View>
                     </View>
@@ -485,7 +489,7 @@ export function GuardDashboard({
                         : styles.primaryButtonText
                     }
                   >
-                    {selectedGuest.status === "ARRIVED" ? "Mark as not arrived" : "Mark as arrived"}
+                    {selectedGuest.status === "ARRIVED" ? t("markNotArrived") : t("markAsArrived")}
                   </Text>
                 </Pressable>
               </ScrollView>
@@ -631,6 +635,9 @@ function getInitials(fullName: string) {
 
   return (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "");
 }
+
+
+
 
 
 

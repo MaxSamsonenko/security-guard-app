@@ -2,8 +2,8 @@
 import { useState } from "react";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
+import { AppSettingsModal } from "./src/components/AppSettingsModal";
 import { Notice } from "./src/components/common";
-import { PinSettingsModal } from "./src/components/PinSettingsModal";
 import { useSecurityApp } from "./src/hooks/useSecurityApp";
 import { AdminDashboard } from "./src/screens/AdminDashboard";
 import { GuardDashboard } from "./src/screens/GuardDashboard";
@@ -24,6 +24,8 @@ export default function App() {
     isLocked,
     requiresPinSetup,
     hasPin,
+    language,
+    t,
     createAccount,
     updateAccount,
     setAccountActive,
@@ -37,6 +39,7 @@ export default function App() {
     logout,
     savePin,
     changePin,
+    setLanguage,
     toggleArrival,
     unlockWithPin,
   } = useSecurityApp();
@@ -44,7 +47,7 @@ export default function App() {
     username: "",
     password: "",
   });
-  const [isPinSettingsOpen, setIsPinSettingsOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const handleLogin = async () => {
     const loggedIn = await login(loginForm.username, loginForm.password);
@@ -58,19 +61,21 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
         <StatusBar style="dark" />
-        <Notice onDismiss={dismissNotice} text={notice} />
+        <Notice onDismiss={dismissNotice} text={notice} t={t} />
         {!isReady ? (
-          <LoadingScreen />
+          <LoadingScreen t={t} />
         ) : !currentUser ? (
           <LoginScreen
             form={loginForm}
             onChange={setLoginForm}
             onLogin={handleLogin}
+            t={t}
           />
         ) : requiresPinSetup ? (
           <PinSetupScreen
             name={currentUser.fullName}
             onSubmit={savePin}
+            t={t}
           />
         ) : isLocked ? (
           <PinLockScreen
@@ -79,6 +84,7 @@ export default function App() {
               void logout();
             }}
             onUnlock={unlockWithPin}
+            t={t}
           />
         ) : currentUser.role === "ADMIN" ? (
           <>
@@ -94,17 +100,23 @@ export default function App() {
               onDeleteEvent={deleteEvent}
               onImportGuests={importGuests}
               onLogout={logout}
-              onOpenSettings={() => setIsPinSettingsOpen(true)}
+              onOpenSettings={() => setIsSettingsOpen(true)}
               onSetAccountActive={setAccountActive}
               onToggleArrival={toggleArrival}
               onUpdateAccount={updateAccount}
               onUpdateEvent={updateEvent}
+              t={t}
             />
-            <PinSettingsModal
+            <AppSettingsModal
               hasPin={hasPin}
-              onClose={() => setIsPinSettingsOpen(false)}
-              onSave={changePin}
-              visible={isPinSettingsOpen}
+              language={language}
+              onChangeLanguage={(nextLanguage) => {
+                void setLanguage(nextLanguage);
+              }}
+              onClose={() => setIsSettingsOpen(false)}
+              onSavePin={changePin}
+              t={t}
+              visible={isSettingsOpen}
             />
           </>
         ) : (
@@ -115,14 +127,20 @@ export default function App() {
               notice={notice}
               onAddGuest={addGuest}
               onLogout={logout}
-              onOpenSettings={() => setIsPinSettingsOpen(true)}
+              onOpenSettings={() => setIsSettingsOpen(true)}
               onToggleArrival={toggleArrival}
+              t={t}
             />
-            <PinSettingsModal
+            <AppSettingsModal
               hasPin={hasPin}
-              onClose={() => setIsPinSettingsOpen(false)}
-              onSave={changePin}
-              visible={isPinSettingsOpen}
+              language={language}
+              onChangeLanguage={(nextLanguage) => {
+                void setLanguage(nextLanguage);
+              }}
+              onClose={() => setIsSettingsOpen(false)}
+              onSavePin={changePin}
+              t={t}
+              visible={isSettingsOpen}
             />
           </>
         )}

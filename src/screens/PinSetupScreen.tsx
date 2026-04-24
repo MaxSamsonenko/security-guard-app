@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { FormField, PrimaryButton } from "../components/common";
+import type { Translate } from "../i18n";
 import { styles } from "../styles";
 
 const PIN_REGEX = /^\d{4}$/;
@@ -34,9 +35,11 @@ const pinInputStyle = {
 export function PinSetupScreen({
   name,
   onSubmit,
+  t,
 }: {
   name: string;
   onSubmit: (pin: string) => Promise<boolean>;
+  t: Translate;
 }) {
   const [pin, setPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
@@ -44,12 +47,12 @@ export function PinSetupScreen({
 
   const handleSubmit = async () => {
     if (!PIN_REGEX.test(pin)) {
-      setLocalError("Enter exactly 4 digits.");
+      setLocalError(t("pinErrorFourDigits"));
       return;
     }
 
     if (pin !== confirmPin) {
-      setLocalError("The PIN confirmation does not match.");
+      setLocalError(t("pinErrorMismatch"));
       return;
     }
 
@@ -78,12 +81,10 @@ export function PinSetupScreen({
         </View>
 
         <View style={[styles.card, styles.shadow, pinCardStyle]}>
-          <Text style={styles.sectionTitle}>Create app PIN</Text>
-          <Text style={pinCopyStyle}>
-            {name}, set a 4-digit PIN for this device. The app will ask for it when you come back after switching apps or reopening it.
-          </Text>
+          <Text style={styles.sectionTitle}>{t("pinSetupTitle")}</Text>
+          <Text style={pinCopyStyle}>{t("pinSetupBody", { name })}</Text>
 
-          <FormField label="4-digit PIN">
+          <FormField label={t("pinFourDigits")}>
             <TextInput
               keyboardType="number-pad"
               maxLength={4}
@@ -94,7 +95,7 @@ export function PinSetupScreen({
             />
           </FormField>
 
-          <FormField label="Confirm PIN">
+          <FormField label={t("pinConfirm")}>
             <TextInput
               keyboardType="number-pad"
               maxLength={4}
@@ -108,7 +109,7 @@ export function PinSetupScreen({
           {localError ? <Text style={styles.formNoticeText}>{localError}</Text> : null}
 
           <PrimaryButton
-            label="Save PIN"
+            label={t("pinSave")}
             onPress={() => {
               void handleSubmit();
             }}
