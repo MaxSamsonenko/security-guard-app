@@ -1,6 +1,8 @@
 ﻿import { useEffect, useState } from "react";
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -12,6 +14,7 @@ import { styles } from "../styles";
 import { AppIcon, FormField, PrimaryButton } from "./common";
 
 const PIN_REGEX = /^\d{4}$/;
+const keyboardBehavior = Platform.OS === "ios" ? "padding" : "height";
 const pinInputStyle = {
   fontSize: 26,
   fontWeight: "800" as const,
@@ -77,7 +80,7 @@ export function PinSettingsModal({
       transparent
       visible={visible}
     >
-      <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView behavior={keyboardBehavior} style={styles.modalOverlay}>
         <View style={[styles.modalCard, styles.shadow]}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>{hasPin ? "Change app PIN" : "Set app PIN"}</Text>
@@ -90,7 +93,10 @@ export function PinSettingsModal({
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.modalBody}>
+          <ScrollView
+            contentContainerStyle={styles.modalBody}
+            keyboardShouldPersistTaps="handled"
+          >
             <Text style={styles.helperText}>
               This PIN is only stored on this device and is asked when the app is reopened or returned to from another app.
             </Text>
@@ -140,7 +146,7 @@ export function PinSettingsModal({
             />
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

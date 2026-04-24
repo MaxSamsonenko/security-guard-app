@@ -1,10 +1,20 @@
 ﻿import { useState } from "react";
-import { Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 import { FormField, PrimaryButton } from "../components/common";
 import { styles } from "../styles";
 
 const PIN_REGEX = /^\d{4}$/;
+const keyboardBehavior = Platform.OS === "ios" ? "padding" : "height";
 const pinCardStyle = {
   alignSelf: "center" as const,
   maxWidth: 460,
@@ -49,43 +59,48 @@ export function PinLockScreen({
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.centeredScreen}>
-      <View style={styles.startupLogoWrap}>
-        <Image
-          accessibilityLabel="Security Guard App logo"
-          resizeMode="contain"
-          source={require("../../assets/icon.png")}
-          style={styles.startupLogo}
-        />
-      </View>
-
-      <View style={[styles.card, styles.shadow, pinCardStyle]}>
-        <Text style={styles.sectionTitle}>Unlock app</Text>
-        <Text style={pinCopyStyle}>Enter the 4-digit PIN for {name} to get back into the app.</Text>
-
-        <FormField label="PIN">
-          <TextInput
-            keyboardType="number-pad"
-            maxLength={4}
-            onChangeText={setPin}
-            secureTextEntry
-            style={[styles.input, pinInputStyle]}
-            value={pin}
+    <KeyboardAvoidingView behavior={keyboardBehavior} style={styles.flexFill}>
+      <ScrollView
+        contentContainerStyle={styles.centeredScreen}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.startupLogoWrap}>
+          <Image
+            accessibilityLabel="Security Guard App logo"
+            resizeMode="contain"
+            source={require("../../assets/icon.png")}
+            style={styles.startupLogo}
           />
-        </FormField>
+        </View>
 
-        {localError ? <Text style={styles.formNoticeText}>{localError}</Text> : null}
+        <View style={[styles.card, styles.shadow, pinCardStyle]}>
+          <Text style={styles.sectionTitle}>Unlock app</Text>
+          <Text style={pinCopyStyle}>Enter the 4-digit PIN for {name} to get back into the app.</Text>
 
-        <PrimaryButton
-          label="Unlock"
-          onPress={() => {
-            void handleUnlock();
-          }}
-        />
-        <Pressable onPress={onLogout} style={styles.secondaryButton}>
-          <Text style={styles.secondaryButtonText}>Sign out instead</Text>
-        </Pressable>
-      </View>
-    </ScrollView>
+          <FormField label="PIN">
+            <TextInput
+              keyboardType="number-pad"
+              maxLength={4}
+              onChangeText={setPin}
+              secureTextEntry
+              style={[styles.input, pinInputStyle]}
+              value={pin}
+            />
+          </FormField>
+
+          {localError ? <Text style={styles.formNoticeText}>{localError}</Text> : null}
+
+          <PrimaryButton
+            label="Unlock"
+            onPress={() => {
+              void handleUnlock();
+            }}
+          />
+          <Pressable onPress={onLogout} style={styles.secondaryButton}>
+            <Text style={styles.secondaryButtonText}>Sign out instead</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

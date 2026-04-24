@@ -2,7 +2,7 @@
 import * as MailComposer from "expo-mail-composer";
 import { Directory, File, Paths } from "expo-file-system";
 import * as XLSX from "xlsx";
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { AppIcon, MiniStat, PrimaryButton, TopBar } from "../components/common";
 import { styles } from "../styles";
@@ -11,6 +11,9 @@ import type { EventRecord, GuestRecord, NewGuestInput, UserRecord } from "../typ
 import { countArrivals, formatCheckInTime, formatEventDate } from "../utils/format";
 
 type ExportFormat = "XLSX" | "CSV";
+
+const keyboardBehavior = Platform.OS === "ios" ? "padding" : "height";
+
 
 export function GuardDashboard({
   currentUser,
@@ -116,7 +119,8 @@ export function GuardDashboard({
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
+    <KeyboardAvoidingView behavior={keyboardBehavior} style={styles.flexFill}>
+      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
       <TopBar
         name={currentUser.fullName}
         onLogout={() => {
@@ -490,6 +494,7 @@ export function GuardDashboard({
         </View>
       </Modal>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -626,6 +631,11 @@ function getInitials(fullName: string) {
 
   return (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "");
 }
+
+
+
+
+
 
 
 

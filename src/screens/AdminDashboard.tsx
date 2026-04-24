@@ -8,7 +8,9 @@ import * as MailComposer from "expo-mail-composer";
 import * as XLSX from "xlsx";
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -43,6 +45,9 @@ import { countArrivals, formatCheckInTime, formatEventDate } from "../utils/form
 type AdminTab = "ACCOUNTS" | "EVENTS";
 type EventPickerMode = "date" | "time" | null;
 type ExportFormat = "XLSX" | "CSV";
+
+const keyboardBehavior = Platform.OS === "ios" ? "padding" : "height";
+
 
 type EventDraft = {
   name: string;
@@ -379,7 +384,8 @@ export function AdminDashboard({
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
+    <KeyboardAvoidingView behavior={keyboardBehavior} style={styles.flexFill}>
+      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
       <TopBar
         name={currentUser.fullName}
         onLogout={() => {
@@ -1440,6 +1446,7 @@ export function AdminDashboard({
         </View>
       </Modal>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -1677,6 +1684,11 @@ function getSpreadsheetValue(
 
   return "";
 }
+
+
+
+
+
 
 
 

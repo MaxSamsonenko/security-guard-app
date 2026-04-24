@@ -1,10 +1,19 @@
 ﻿import { useState } from "react";
-import { Image, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 import { FormField, PrimaryButton } from "../components/common";
 import { styles } from "../styles";
 
 const PIN_REGEX = /^\d{4}$/;
+const keyboardBehavior = Platform.OS === "ios" ? "padding" : "height";
 const pinCardStyle = {
   alignSelf: "center" as const,
   maxWidth: 460,
@@ -54,53 +63,58 @@ export function PinSetupScreen({
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.centeredScreen}>
-      <View style={styles.startupLogoWrap}>
-        <Image
-          accessibilityLabel="Security Guard App logo"
-          resizeMode="contain"
-          source={require("../../assets/icon.png")}
-          style={styles.startupLogo}
-        />
-      </View>
-
-      <View style={[styles.card, styles.shadow, pinCardStyle]}>
-        <Text style={styles.sectionTitle}>Create app PIN</Text>
-        <Text style={pinCopyStyle}>
-          {name}, set a 4-digit PIN for this device. The app will ask for it when you come back after switching apps or reopening it.
-        </Text>
-
-        <FormField label="4-digit PIN">
-          <TextInput
-            keyboardType="number-pad"
-            maxLength={4}
-            onChangeText={setPin}
-            secureTextEntry
-            style={[styles.input, pinInputStyle]}
-            value={pin}
+    <KeyboardAvoidingView behavior={keyboardBehavior} style={styles.flexFill}>
+      <ScrollView
+        contentContainerStyle={styles.centeredScreen}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.startupLogoWrap}>
+          <Image
+            accessibilityLabel="Security Guard App logo"
+            resizeMode="contain"
+            source={require("../../assets/icon.png")}
+            style={styles.startupLogo}
           />
-        </FormField>
+        </View>
 
-        <FormField label="Confirm PIN">
-          <TextInput
-            keyboardType="number-pad"
-            maxLength={4}
-            onChangeText={setConfirmPin}
-            secureTextEntry
-            style={[styles.input, pinInputStyle]}
-            value={confirmPin}
+        <View style={[styles.card, styles.shadow, pinCardStyle]}>
+          <Text style={styles.sectionTitle}>Create app PIN</Text>
+          <Text style={pinCopyStyle}>
+            {name}, set a 4-digit PIN for this device. The app will ask for it when you come back after switching apps or reopening it.
+          </Text>
+
+          <FormField label="4-digit PIN">
+            <TextInput
+              keyboardType="number-pad"
+              maxLength={4}
+              onChangeText={setPin}
+              secureTextEntry
+              style={[styles.input, pinInputStyle]}
+              value={pin}
+            />
+          </FormField>
+
+          <FormField label="Confirm PIN">
+            <TextInput
+              keyboardType="number-pad"
+              maxLength={4}
+              onChangeText={setConfirmPin}
+              secureTextEntry
+              style={[styles.input, pinInputStyle]}
+              value={confirmPin}
+            />
+          </FormField>
+
+          {localError ? <Text style={styles.formNoticeText}>{localError}</Text> : null}
+
+          <PrimaryButton
+            label="Save PIN"
+            onPress={() => {
+              void handleSubmit();
+            }}
           />
-        </FormField>
-
-        {localError ? <Text style={styles.formNoticeText}>{localError}</Text> : null}
-
-        <PrimaryButton
-          label="Save PIN"
-          onPress={() => {
-            void handleSubmit();
-          }}
-        />
-      </View>
-    </ScrollView>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

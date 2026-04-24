@@ -1,4 +1,4 @@
-{
+﻿{
   "expo": {
     "name": "Security Guard App",
     "slug": "security-guard-app",
@@ -21,7 +21,8 @@
         "backgroundColor": "#0F5A3D"
       },
       "package": "com.securityguardapp.mobile",
-      "versionCode": 1
+      "versionCode": 1,
+      "softwareKeyboardLayoutMode": "pan"
     },
     "plugins": [
       "@react-native-community/datetimepicker",
@@ -35,3 +36,5 @@
     "owner": "maxsam"
   }
 }
+
+
