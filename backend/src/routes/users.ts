@@ -13,6 +13,7 @@ import {
   updateUserActiveState,
 } from "../db/store.js";
 import { AuthenticatedRequest, requireAuth, requireRole } from "../middleware/auth.js";
+import { broadcastCollectionsInvalidated } from "../realtime/socketHub.js";
 
 const createUserSchema = z.object({
   firstName: z.string().trim().min(1),
@@ -103,6 +104,13 @@ usersRouter.post("/", async (request, response) => {
       },
     });
 
+    broadcastCollectionsInvalidated({
+      collections: ["users"],
+      reason: "user.created",
+      entityId: user.id,
+      userId: user.id,
+    });
+
     response.status(201).json({ user, temporaryPassword });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
@@ -151,6 +159,13 @@ usersRouter.patch("/:userId/status", async (request, response) => {
       targetUsername: targetUser.username,
       isActive: parsed.data.isActive,
     },
+  });
+
+  broadcastCollectionsInvalidated({
+    collections: ["users"],
+    reason: "user.updated",
+    entityId: targetUser.id,
+    userId: targetUser.id,
   });
 
   response.json({ user });
@@ -225,6 +240,13 @@ usersRouter.patch("/:userId", async (request, response) => {
     },
   });
 
+  broadcastCollectionsInvalidated({
+    collections: ["users"],
+    reason: "user.updated",
+    entityId: targetUser.id,
+    userId: targetUser.id,
+  });
+
   response.json({ user });
 });
 
@@ -261,6 +283,13 @@ usersRouter.delete("/:userId", async (request, response) => {
       targetUserId: targetUser.id,
       targetUsername: targetUser.username,
     },
+  });
+
+  broadcastCollectionsInvalidated({
+    collections: ["users"],
+    reason: "user.deleted",
+    entityId: targetUser.id,
+    userId: targetUser.id,
   });
 
   response.status(204).send();

@@ -1,18 +1,23 @@
 {
-  "cli": {
-    "version": ">= 16.0.0"
-  },
-  "build": {
-    "preview": {
-      "distribution": "internal",
-      "android": {
-        "buildType": "apk"
-      }
-    },
-    "production": {
-      "android": {
-        "buildType": "app-bundle"
-      }
-    }
-  }
+    "cli":  {
+                "version":  "\u003e= 16.0.0",
+                "appVersionSource":  "remote"
+            },
+    "build":  {
+                  "preview":  {
+                                  "distribution":  "internal",
+                                  "android":  {
+                                                  "buildType":  "apk"
+                                              },
+                                  "credentialsSource":  "local",
+                                  "env":  {
+                                              "EXPO_PUBLIC_API_BASE_URL":  "https://security-guard-backend-6xzn.onrender.com"
+                                          }
+                              },
+                  "production":  {
+                                     "android":  {
+                                                     "buildType":  "app-bundle"
+                                                 }
+                                 }
+              }
 }

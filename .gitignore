@@ -3,3 +3,7 @@ node_modules
 .expo-shared
 dist
 npm-debug.log*
+credentials.json
+credentials/
+*.jks
+*.keystore

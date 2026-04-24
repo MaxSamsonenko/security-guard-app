@@ -64,6 +64,7 @@ export function AdminDashboard({
   onDeleteEvent,
   onImportGuests,
   onLogout,
+  onOpenSettings,
   onSetAccountActive,
   onToggleArrival,
   onUpdateAccount,
@@ -80,6 +81,7 @@ export function AdminDashboard({
   onDeleteEvent: (eventId: string) => Promise<boolean>;
   onImportGuests: (eventId: string, guests: GuestImportInput[]) => Promise<number>;
   onLogout: () => Promise<void>;
+  onOpenSettings: () => void;
   onSetAccountActive: (userId: string, isActive: boolean) => Promise<boolean>;
   onToggleArrival: (eventId: string, guestId: string) => Promise<void>;
   onUpdateAccount: (userId: string, input: UpdateAccountInput) => Promise<UserRecord | null>;
@@ -380,10 +382,11 @@ export function AdminDashboard({
     <ScrollView contentContainerStyle={styles.screen}>
       <TopBar
         name={currentUser.fullName}
-        role={currentUser.role}
         onLogout={() => {
           void onLogout();
         }}
+        onOpenSettings={onOpenSettings}
+        role={currentUser.role}
       />
 
       <View style={[styles.tabBar, styles.shadow]}>
@@ -1674,6 +1677,8 @@ function getSpreadsheetValue(
 
   return "";
 }
+
+
 
 
 

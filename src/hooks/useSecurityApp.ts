@@ -1,22 +1,48 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 
+import { WS_BASE_URL } from "../config";
 import { authApi, eventsApi, getApiErrorMessage, isUnauthorizedError, usersApi } from "../api/client";
 import {
   clearAuthSession,
   loadAuthSession,
+  loadUserPin,
   saveAuthSession,
+  saveUserPin,
 } from "../storage/appStorage";
 import type {
   CreateAccountResult,
+  EventRecord,
   GuestImportInput,
   NewAccountInput,
   NewEventInput,
   NewGuestInput,
-  EventRecord,
-  UserRecord,
   StoredAuthSession,
   UpdateAccountInput,
+  UserRecord,
 } from "../types";
+
+const FALLBACK_SYNC_INTERVAL_MS = 45000;
+const REALTIME_RECONNECT_DELAY_MS = 3000;
+const PIN_REGEX = /^\d{4}$/;
+
+type RealtimeMessage =
+  | {
+      type: "connected";
+      at: string;
+      userId: string | null;
+      role: "ADMIN" | "GUARD" | null;
+    }
+  | {
+      type: "collections.invalidated";
+      at: string;
+      collections: Array<"events" | "users">;
+      reason: string;
+      entityId: string | null;
+      eventId: string | null;
+      guestId: string | null;
+      userId: string | null;
+    };
 
 export const useSecurityApp = () => {
   const [token, setToken] = useState<string | null>(null);
@@ -28,6 +54,14 @@ export const useSecurityApp = () => {
     "Use admin / admin123 or guard / guard123 once the backend is running."
   );
   const [noticeVersion, setNoticeVersion] = useState(0);
+  const [hasPin, setHasPin] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
+  const [requiresPinSetup, setRequiresPinSetup] = useState(false);
+
+  const syncInFlightRef = useRef(false);
+  const realtimeSocketRef = useRef<WebSocket | null>(null);
+  const realtimeReconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const appStateRef = useRef(AppState.currentState);
 
   const showNotice = (message: string) => {
     setNoticeText(message);
@@ -36,6 +70,130 @@ export const useSecurityApp = () => {
 
   const dismissNotice = () => {
     setNoticeText("");
+  };
+
+  const persistSession = async (nextSession: StoredAuthSession | null) => {
+    if (!nextSession) {
+      await clearAuthSession();
+      return;
+    }
+
+    await saveAuthSession(nextSession);
+  };
+
+  const resetPinState = () => {
+    setHasPin(false);
+    setIsLocked(false);
+    setRequiresPinSetup(false);
+  };
+
+  const syncPinStateForUser = async (
+    user: UserRecord,
+    options: { lockIfPinExists: boolean }
+  ) => {
+    const storedPin = await loadUserPin(user.id);
+    const pinExists = Boolean(storedPin);
+
+    setHasPin(pinExists);
+    setRequiresPinSetup(!pinExists);
+    setIsLocked(options.lockIfPinExists && pinExists);
+  };
+
+  const clearSessionState = async () => {
+    if (realtimeReconnectTimeoutRef.current) {
+      clearTimeout(realtimeReconnectTimeoutRef.current);
+      realtimeReconnectTimeoutRef.current = null;
+    }
+
+    if (realtimeSocketRef.current) {
+      realtimeSocketRef.current.close();
+      realtimeSocketRef.current = null;
+    }
+
+    setToken(null);
+    setCurrentUser(null);
+    setUsers([]);
+    setEvents([]);
+    resetPinState();
+    await persistSession(null);
+  };
+
+  const fetchCollections = async (sessionToken: string, user: UserRecord) => {
+    const [eventsResult, usersResult] = await Promise.all([
+      eventsApi.list(sessionToken),
+      user.role === "ADMIN"
+        ? usersApi.list(sessionToken)
+        : Promise.resolve({ users: [] as UserRecord[] }),
+    ]);
+
+    return {
+      events: eventsResult.events,
+      users: usersResult.users,
+    };
+  };
+
+  const applyCollections = (nextCollections: {
+    events: EventRecord[];
+    users: UserRecord[];
+  }) => {
+    setEvents(nextCollections.events);
+    setUsers(nextCollections.users);
+  };
+
+  const handleAuthedError = async (
+    error: unknown,
+    fallbackMessage: string,
+    options?: { silent?: boolean }
+  ) => {
+    if (isUnauthorizedError(error)) {
+      await clearSessionState();
+      showNotice("Your session expired. Please sign in again.");
+      return;
+    }
+
+    if (!options?.silent) {
+      showNotice(getApiErrorMessage(error) || fallbackMessage);
+    }
+  };
+
+  const syncSessionData = async (
+    sessionToken: string,
+    options?: { silent?: boolean }
+  ): Promise<UserRecord | null> => {
+    if (syncInFlightRef.current) {
+      return currentUser;
+    }
+
+    syncInFlightRef.current = true;
+
+    try {
+      const meResult = await authApi.me(sessionToken);
+      const collections = await fetchCollections(sessionToken, meResult.user);
+      setCurrentUser(meResult.user);
+      applyCollections(collections);
+      await persistSession({
+        token: sessionToken,
+        currentUser: meResult.user,
+      });
+      return meResult.user;
+    } catch (error) {
+      await handleAuthedError(error, "Live sync failed.", options);
+      return null;
+    } finally {
+      syncInFlightRef.current = false;
+    }
+  };
+
+  const hydrateFromToken = async (session: StoredAuthSession) => {
+    setToken(session.token);
+    const user = await syncSessionData(session.token, { silent: true });
+
+    if (user) {
+      await syncPinStateForUser(user, { lockIfPinExists: true });
+      return true;
+    }
+
+    return false;
   };
 
   useEffect(() => {
@@ -65,7 +223,7 @@ export const useSecurityApp = () => {
       }
     };
 
-    hydrate();
+    void hydrate();
 
     return () => {
       cancelled = true;
@@ -81,66 +239,140 @@ export const useSecurityApp = () => {
     return () => clearTimeout(timeoutId);
   }, [notice, noticeVersion]);
 
-  const persistSession = async (nextSession: StoredAuthSession | null) => {
-    if (!nextSession) {
-      await clearAuthSession();
-      return;
+  useEffect(() => {
+    if (!currentUser || !hasPin || requiresPinSetup) {
+      return undefined;
     }
 
-    await saveAuthSession(nextSession);
-  };
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      const wasActive = appStateRef.current === "active";
+      appStateRef.current = nextState;
 
-  const clearSessionState = async () => {
-    setToken(null);
-    setCurrentUser(null);
-    setUsers([]);
-    setEvents([]);
-    await persistSession(null);
-  };
+      if (wasActive && nextState !== "active") {
+        setIsLocked(true);
+      }
+    });
 
-  const loadCollections = async (sessionToken: string, user: UserRecord) => {
-    const [eventsResult, usersResult] = await Promise.all([
-      eventsApi.list(sessionToken),
-      user.role === "ADMIN"
-        ? usersApi.list(sessionToken)
-        : Promise.resolve({ users: [] as UserRecord[] }),
-    ]);
+    return () => {
+      subscription.remove();
+    };
+  }, [currentUser, hasPin, requiresPinSetup]);
 
-    setEvents(eventsResult.events);
-    setUsers(usersResult.users);
-  };
-
-  const hydrateFromToken = async (session: StoredAuthSession) => {
-    try {
-      const meResult = await authApi.me(session.token);
-
-      setToken(session.token);
-      setCurrentUser(meResult.user);
-      await loadCollections(session.token, meResult.user);
-      await persistSession({
-        token: session.token,
-        currentUser: meResult.user,
-      });
-      return true;
-    } catch {
-      await clearSessionState();
-      return false;
+  useEffect(() => {
+    if (!token || !currentUser) {
+      return undefined;
     }
-  };
+
+    let disposed = false;
+
+    const clearReconnectTimeout = () => {
+      if (realtimeReconnectTimeoutRef.current) {
+        clearTimeout(realtimeReconnectTimeoutRef.current);
+        realtimeReconnectTimeoutRef.current = null;
+      }
+    };
+
+    const scheduleReconnect = () => {
+      if (disposed || realtimeReconnectTimeoutRef.current || AppState.currentState !== "active") {
+        return;
+      }
+
+      realtimeReconnectTimeoutRef.current = setTimeout(() => {
+        realtimeReconnectTimeoutRef.current = null;
+        connectRealtime();
+      }, REALTIME_RECONNECT_DELAY_MS);
+    };
+
+    const handleRealtimeMessage = (payload: RealtimeMessage) => {
+      if (payload.type === "collections.invalidated") {
+        void syncSessionData(token, { silent: true });
+      }
+    };
+
+    const connectRealtime = () => {
+      if (disposed || !token || AppState.currentState !== "active") {
+        return;
+      }
+
+      const existingSocket = realtimeSocketRef.current;
+      if (
+        existingSocket &&
+        (existingSocket.readyState === WebSocket.OPEN ||
+          existingSocket.readyState === WebSocket.CONNECTING)
+      ) {
+        return;
+      }
+
+      clearReconnectTimeout();
+
+      const wsUrl = `${WS_BASE_URL}/ws?token=${encodeURIComponent(token)}`;
+      const socket = new WebSocket(wsUrl);
+      realtimeSocketRef.current = socket;
+
+      socket.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(String(event.data)) as RealtimeMessage;
+          handleRealtimeMessage(payload);
+        } catch {
+          // Ignore malformed realtime payloads and rely on the fallback sync.
+        }
+      };
+
+      socket.onerror = () => {
+        if (realtimeSocketRef.current === socket) {
+          realtimeSocketRef.current = null;
+        }
+      };
+
+      socket.onclose = () => {
+        if (realtimeSocketRef.current === socket) {
+          realtimeSocketRef.current = null;
+        }
+        scheduleReconnect();
+      };
+    };
+
+    void syncSessionData(token, { silent: true });
+    connectRealtime();
+
+    const appStateSubscription = AppState.addEventListener("change", (nextState) => {
+      appStateRef.current = nextState;
+
+      if (nextState === "active") {
+        void syncSessionData(token, { silent: true });
+        connectRealtime();
+        return;
+      }
+
+      if (realtimeSocketRef.current) {
+        realtimeSocketRef.current.close();
+        realtimeSocketRef.current = null;
+      }
+      clearReconnectTimeout();
+    });
+
+    const fallbackSyncIntervalId = setInterval(() => {
+      if (AppState.currentState === "active") {
+        void syncSessionData(token, { silent: true });
+      }
+    }, FALLBACK_SYNC_INTERVAL_MS);
+
+    return () => {
+      disposed = true;
+      appStateSubscription.remove();
+      clearReconnectTimeout();
+      clearInterval(fallbackSyncIntervalId);
+
+      if (realtimeSocketRef.current) {
+        realtimeSocketRef.current.close();
+        realtimeSocketRef.current = null;
+      }
+    };
+  }, [token, currentUser]);
 
   const logout = async () => {
     await clearSessionState();
     showNotice("Signed out.");
-  };
-
-  const handleAuthedError = async (error: unknown, fallbackMessage: string) => {
-    if (isUnauthorizedError(error)) {
-      await clearSessionState();
-      showNotice("Your session expired. Please sign in again.");
-      return;
-    }
-
-    showNotice(getApiErrorMessage(error) || fallbackMessage);
   };
 
   const login = async (username: string, password: string) => {
@@ -148,17 +380,88 @@ export const useSecurityApp = () => {
       const result = await authApi.login(username, password);
       setToken(result.token);
       setCurrentUser(result.user);
-      await loadCollections(result.token, result.user);
+      const collections = await fetchCollections(result.token, result.user);
+      applyCollections(collections);
       await persistSession({
         token: result.token,
         currentUser: result.user,
       });
+      await syncPinStateForUser(result.user, { lockIfPinExists: false });
       showNotice(`Welcome, ${result.user.fullName}.`);
       return true;
     } catch (error) {
       showNotice(getApiErrorMessage(error));
       return false;
     }
+  };
+
+  const savePin = async (pin: string) => {
+    if (!currentUser) {
+      showNotice("Sign in again to save an app PIN.");
+      return false;
+    }
+
+    if (!PIN_REGEX.test(pin)) {
+      showNotice("The app PIN must be exactly 4 digits.");
+      return false;
+    }
+
+    await saveUserPin(currentUser.id, pin);
+    setHasPin(true);
+    setRequiresPinSetup(false);
+    setIsLocked(false);
+    showNotice("App PIN saved.");
+    return true;
+  };
+
+  const changePin = async (currentPin: string, nextPin: string) => {
+    if (!currentUser) {
+      showNotice("Sign in again to change the app PIN.");
+      return false;
+    }
+
+    if (!PIN_REGEX.test(nextPin)) {
+      showNotice("The new PIN must be exactly 4 digits.");
+      return false;
+    }
+
+    const storedPin = await loadUserPin(currentUser.id);
+
+    if (storedPin && storedPin !== currentPin) {
+      showNotice("The current PIN is incorrect.");
+      return false;
+    }
+
+    await saveUserPin(currentUser.id, nextPin);
+    setHasPin(true);
+    setRequiresPinSetup(false);
+    showNotice("App PIN updated.");
+    return true;
+  };
+
+  const unlockWithPin = async (pin: string) => {
+    if (!currentUser) {
+      showNotice("Sign in again to unlock the app.");
+      return false;
+    }
+
+    const storedPin = await loadUserPin(currentUser.id);
+
+    if (!storedPin) {
+      setHasPin(false);
+      setRequiresPinSetup(true);
+      setIsLocked(false);
+      showNotice("Set up a 4-digit PIN for this device first.");
+      return false;
+    }
+
+    if (storedPin !== pin) {
+      showNotice("Incorrect PIN.");
+      return false;
+    }
+
+    setIsLocked(false);
+    return true;
   };
 
   const createAccount = async (input: NewAccountInput): Promise<CreateAccountResult | null> => {
@@ -189,9 +492,7 @@ export const useSecurityApp = () => {
       const result = await usersApi.setActive(token, userId, isActive);
       const usersResult = await usersApi.list(token);
       setUsers(usersResult.users);
-      showNotice(
-        `${result.user.fullName} was ${isActive ? "enabled" : "disabled"}.`
-      );
+      showNotice(`${result.user.fullName} was ${isActive ? "enabled" : "disabled"}.`);
       return true;
     } catch (error) {
       await handleAuthedError(error, "Account status update failed.");
@@ -393,7 +694,13 @@ export const useSecurityApp = () => {
     events,
     isReady,
     notice,
+    hasPin,
+    isLocked,
+    requiresPinSetup,
     dismissNotice,
+    unlockWithPin,
+    savePin,
+    changePin,
     createAccount,
     updateAccount,
     setAccountActive,
@@ -408,4 +715,3 @@ export const useSecurityApp = () => {
     toggleArrival,
   };
 };
-

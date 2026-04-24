@@ -1,31 +1,37 @@
 {
-    "expo":  {
-                 "name":  "Security Guard App",
-                 "slug":  "security-guard-app",
-                 "version":  "1.0.0",
-                 "orientation":  "portrait",
-                 "userInterfaceStyle":  "light",
-                 "platforms":  [
-                                   "android",
-                                   "ios"
-                               ],
-                 "icon":  "./assets/icon.png",
-                 "splash":  {
-                                "image":  "./assets/splash.png",
-                                "resizeMode":  "contain",
-                                "backgroundColor":  "#F4F8F5"
-                            },
-                 "android":  {
-                                 "adaptiveIcon":  {
-                                                      "foregroundImage":  "./assets/adaptive-icon.png",
-                                                      "backgroundColor":  "#0F5A3D"
-                                                  },
-                                 "package":  "com.securityguardapp.mobile",
-                                 "versionCode":  1
-                             },
-                 "plugins":  [
-                                 "@react-native-community/datetimepicker",
-                                 "expo-mail-composer"
-                             ]
-             }
+  "expo": {
+    "name": "Security Guard App",
+    "slug": "security-guard-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F4F8F5"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0F5A3D"
+      },
+      "package": "com.securityguardapp.mobile",
+      "versionCode": 1
+    },
+    "plugins": [
+      "@react-native-community/datetimepicker",
+      "expo-mail-composer"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "50918acf-c169-4474-83fb-0f093e3f3c8f"
+      }
+    },
+    "owner": "maxsam"
+  }
 }

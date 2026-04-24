@@ -1,4 +1,4 @@
-﻿import { Router } from "express";
+import { Router } from "express";
 import Database from "better-sqlite3";
 import { z } from "zod";
 
@@ -16,6 +16,7 @@ import {
   updateGuestArrival,
 } from "../db/store.js";
 import { AuthenticatedRequest, requireAuth, requireRole } from "../middleware/auth.js";
+import { broadcastCollectionsInvalidated } from "../realtime/socketHub.js";
 
 const createEventSchema = z.object({
   name: z.string().trim().min(1),
@@ -95,6 +96,13 @@ eventsRouter.post("/", requireRole("ADMIN"), async (request, response) => {
     },
   });
 
+  broadcastCollectionsInvalidated({
+    collections: ["events"],
+    reason: "event.created",
+    entityId: event.id,
+    eventId: event.id,
+  });
+
   response.status(201).json({ event });
 });
 
@@ -141,6 +149,13 @@ eventsRouter.patch("/:eventId", requireRole("ADMIN"), async (request, response) 
     },
   });
 
+  broadcastCollectionsInvalidated({
+    collections: ["events"],
+    reason: "event.updated",
+    entityId: event.id,
+    eventId: event.id,
+  });
+
   response.json({ event });
 });
 
@@ -167,6 +182,13 @@ eventsRouter.delete("/:eventId", requireRole("ADMIN"), async (request, response)
       eventName: event.name,
       deletedGuestCount: event.guests.length,
     },
+  });
+
+  broadcastCollectionsInvalidated({
+    collections: ["events"],
+    reason: "event.deleted",
+    entityId: eventId,
+    eventId,
   });
 
   response.status(204).send();
@@ -225,6 +247,14 @@ eventsRouter.post(
         },
       });
 
+      broadcastCollectionsInvalidated({
+        collections: ["events"],
+        reason: "guest.added",
+        entityId: guest.id,
+        eventId: event.id,
+        guestId: guest.id,
+      });
+
       response.status(201).json({ guest });
     } catch (error) {
       if (isUniqueConstraintError(error)) {
@@ -277,6 +307,13 @@ eventsRouter.post(
       },
     });
 
+    broadcastCollectionsInvalidated({
+      collections: ["events"],
+      reason: "guests.imported",
+      entityId: event.id,
+      eventId: event.id,
+    });
+
     response.status(201).json({ importedCount });
   }
 );
@@ -323,6 +360,14 @@ eventsRouter.patch(
         guestName: guest.fullName,
         arrived: parsed.data.arrived,
       },
+    });
+
+    broadcastCollectionsInvalidated({
+      collections: ["events"],
+      reason: parsed.data.arrived ? "guest.arrived" : "guest.pending",
+      entityId: guestId,
+      eventId,
+      guestId,
     });
 
     response.json({ guest: updatedGuest });

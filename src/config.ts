@@ -5,3 +5,5 @@ const fallbackApiBaseUrl =
 
 export const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL?.trim() || fallbackApiBaseUrl;
+
+export const WS_BASE_URL = API_BASE_URL.replace(/^http/i, "ws");

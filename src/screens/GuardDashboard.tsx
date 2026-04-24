@@ -18,6 +18,7 @@ export function GuardDashboard({
   notice,
   onAddGuest,
   onLogout,
+  onOpenSettings,
   onToggleArrival,
 }: {
   currentUser: UserRecord;
@@ -25,6 +26,7 @@ export function GuardDashboard({
   notice: string;
   onAddGuest: (eventId: string, input: NewGuestInput) => Promise<boolean>;
   onLogout: () => Promise<void>;
+  onOpenSettings: () => void;
   onToggleArrival: (eventId: string, guestId: string) => Promise<void>;
 }) {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(
@@ -117,10 +119,11 @@ export function GuardDashboard({
     <ScrollView contentContainerStyle={styles.screen}>
       <TopBar
         name={currentUser.fullName}
-        role={currentUser.role}
         onLogout={() => {
           void onLogout();
         }}
+        onOpenSettings={onOpenSettings}
+        role={currentUser.role}
       />
 
       <View style={[styles.card, styles.shadow]}>
@@ -623,4 +626,6 @@ function getInitials(fullName: string) {
 
   return (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "");
 }
+
+
 

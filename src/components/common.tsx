@@ -13,6 +13,7 @@ const MaterialCommunityIcons = createIconSet(
   "material-community",
   require("../../assets/fonts/MaterialCommunityIcons.ttf")
 );
+
 export function Notice({
   text,
   onDismiss,
@@ -81,12 +82,13 @@ export function AppIcon({
 
 export function TopBar({
   name,
-  role,
   onLogout,
+  onOpenSettings,
 }: {
   name: string;
   role: Role;
   onLogout: () => void;
+  onOpenSettings?: () => void;
 }) {
   const confirmLogout = () => {
     Alert.alert("Log out?", "Are you sure you want to log out?", [
@@ -107,13 +109,24 @@ export function TopBar({
       <View style={styles.flexFill}>
         <Text style={styles.topBarName}>{name}</Text>
       </View>
-      <Pressable
-        accessibilityLabel="Logout"
-        onPress={confirmLogout}
-        style={[styles.secondaryButton, styles.iconButton]}
-      >
-        <AppIcon color={theme.primary} name="logout" size={20} />
-      </Pressable>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {onOpenSettings ? (
+          <Pressable
+            accessibilityLabel="Settings"
+            onPress={onOpenSettings}
+            style={[styles.secondaryButton, styles.iconButton]}
+          >
+            <AppIcon color={theme.primary} name="cog-outline" size={20} />
+          </Pressable>
+        ) : null}
+        <Pressable
+          accessibilityLabel="Logout"
+          onPress={confirmLogout}
+          style={[styles.secondaryButton, styles.iconButton]}
+        >
+          <AppIcon color={theme.primary} name="logout" size={20} />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -231,13 +244,3 @@ export function GuestRow({
     </View>
   );
 }
-
-
-
-
-
-
-
-
-
-
